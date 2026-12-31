@@ -71,14 +71,26 @@ def get_file_path(emb_root, seq_name, file_name="results.pkl"):
     return embv_p
 
 def make_video(out_path, ext="png", delete_imgs=True):
+    """Encode frames and only clean up their files after ffmpeg succeeds."""
+    folder = Path(out_path).parent
+    if not ext.isalnum():
+        raise ValueError("Expected an image extension without a leading dot")
+    pattern = f"*.{ext}"
+    frames = [p for p in folder.glob(pattern) if p.is_file() and not p.name.startswith(".")]
+    if not frames:
+        raise FileNotFoundError(f"No {pattern} frames in {folder}")
 
-    # out_path = Path(f"inspect_out/chi3d/proj2d/xxx.png")
-    out_path = Path(out_path)
-    os.system(
-        f"ffmpeg -framerate 30 -pattern_type glob -i '{out_path.parent}/*.{ext}' "
-        f"-c:v libx264 -vf fps=30 -pix_fmt yuv420p {out_path.parent}.mp4 -y")
+    # By default ffmpeg can skip a corrupt input frame and still exit successfully.
+    subprocess.run([
+        "ffmpeg", "-xerror", "-framerate", "30", "-pattern_type", "glob", "-i",
+        pattern, "-c:v", "libx264", "-vf", "fps=30",
+        "-pix_fmt", "yuv420p", "-y", f"{folder.absolute()}.mp4",
+    ], cwd=folder, check=True)
     if delete_imgs:
-        os.system(f"rm -rf {out_path.parent}")
+        for frame in frames:
+            frame.unlink()
+        if folder != Path(".") and not folder.is_symlink() and not any(folder.iterdir()):
+            folder.rmdir()
 
 
 def video_to_images(vid_file, img_folder=None, return_info=False, fps=30, ext='png'):
