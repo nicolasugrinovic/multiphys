@@ -64,7 +64,6 @@ def compute_penetration(
     if debug:
         seq_len = 2
     coll_pred_all = []
-    coll_gt_all = []
     mean_penet_all = []
     for n, (v1, v2) in enumerate(tqdm(zip(verts_p1[:seq_len], verts_p2[:seq_len]), total=len(verts_p1),
                                       disable=True)):
@@ -75,14 +74,12 @@ def compute_penetration(
     coll_pred_all = np.array(coll_pred_all)
     mean_penet_all = np.array(mean_penet_all)
 
-    penet_pred = mean_penet_all[coll_pred_all.astype(bool)].mean()
-    if np.isnan(penet_pred):
-        penet_pred = 0.0
+    colliding = mean_penet_all[coll_pred_all.astype(bool)]
+    penet_pred = colliding.mean() if colliding.size else 0.0
 
     if verbose:
         print(f"Mean penetration: {penet_pred:.3f}")
-        print(f"Collision frames % : {coll_pred_all.sum()} / {seq_len}")
-        print(f"Collision frames GT % : {coll_gt_all.sum()} / {seq_len}")
+        print(f"Collision frames: {coll_pred_all.sum()} / {len(coll_pred_all)}")
 
     penet_GT = 0
     return penet_pred, penet_GT
