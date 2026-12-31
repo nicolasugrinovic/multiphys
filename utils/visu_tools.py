@@ -8,27 +8,12 @@ from utils.misc import save_img
 from utils.misc import plot
 import cv2
 from utils.net_utils import get_hostname
-from utils.video import add_captions_to_frame
-import os
+from utils.video import add_captions_to_frame, make_video
+
 
 def video_from_images(out_path):
-    from pathlib import Path
-    out_path = Path(out_path)
-    os.system(
-        f"ffmpeg -framerate 30 -pattern_type glob -i '{out_path.parent}/*.png' "
-        f"-c:v libx264 -vf fps=30 -pix_fmt yuv420p {out_path.parent}.mp4 -y")
-    os.system(f"rm -rf {out_path.parent}")
+    make_video(out_path)
 
-
-def make_video(out_path, ext="png"):
-    import os
-    # out_path = Path(f"inspect_out/chi3d/proj2d/xxx.png")
-    out_path = Path(out_path)
-    cmd = f"ffmpeg -framerate 30 -pattern_type glob -i '{out_path.parent}/*.{ext}' -c:v libx264 -vf fps=30 -pix_fmt yuv420p {out_path.parent}.mp4 -y"
-    print(cmd)
-    os.system(cmd)
-    # if delete_imgs:
-    os.system(f"rm -rf {out_path.parent}")
 
 def visu_estimates_gen(data_name, seq_name, subj_name, output_dir, joints2d_all, pred_joints2d_all,
                        j_type="OP", name='', debug=False):
