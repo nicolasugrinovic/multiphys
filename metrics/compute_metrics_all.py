@@ -117,12 +117,10 @@ def main(args):
             # print(f"NO SLAHMR RESULTS ON {exp_n}")
             pass
 
-    final_str = ""
-    for k, v in keys_dict.items():
-        final_str += f"\n{k}:  \n {v}"
-    print(final_str)
-
-    print(f"COMPUTED: {len(seqs_list)} sequences")
+    for model, sequences in keys_dict.items():
+        label = "sequence" if len(sequences) == 1 else "sequences"
+        print(f"{model} COMPUTED: {len(sequences)} {label}")
+        print(sorted(sequences))
 
     final_str = ""
     for k, v in res_dict.items():
