@@ -128,24 +128,19 @@ def compute_metrics_main(args, model_type='baseline', exp_names_all=None):
         res_data = read_pickle(file)
         # we dont want default dicts
         res_data = dict(res_data)
-        seq_keys = list(res_data.keys())
-        data_keys = list(res_data[seq_keys[0]][0].keys())
-        print(f"DATA KEYS are: {data_keys}")
-
-        # go over each seq
-        pbar = tqdm(res_data)
+        # A common sequence directory need not have a prepared result for this model.
         if args.filter_seq is not None:
-            pbar = tqdm([args.filter_seq])
-            print("*** WARNING: filtering seqs")
+            if args.filter_seq not in res_data or args.filter_seq not in seqs_list:
+                continue
+            res_data = {args.filter_seq: res_data[args.filter_seq]}
 
-        cnt = 0
+        pbar = tqdm(res_data)
         for key in pbar:
             if key not in seqs_list:
                 tqdm.write(f"Warning: skipping seq {key}, not in the list!")
                 continue
 
             exp_str = f" {args.exp_name} - {args.data_name}  -  {key} - "
-            cnt += 1
             # go over each person
             smpl_data, pose_data, metric_res_seq = [], [], []
             # iter per person
@@ -241,7 +236,7 @@ def compute_metrics_main(args, model_type='baseline', exp_names_all=None):
 
 
         # save at each subject, in case of crash
-        if args.metric_type == 'verts' or args.metric_type == 'sdf':
+        if args.metric_type in ('verts', 'sdf') and results.get('0_seq_name'):
             if 'pose' in args.metric_type:
                 res_avg, print_str_eval = format_results_line(results, ignore_keys=["0_seq_name"])
                 print(f"**Saving eval metrics to {out_path_res}")
@@ -254,6 +249,11 @@ def compute_metrics_main(args, model_type='baseline', exp_names_all=None):
 
             pd.DataFrame(results).to_csv(out_path_csv)
 
+
+    # Some metrics append one row per person. Count each evaluated sequence once.
+    evaluated = set(results.get('0_seq_name', ()))
+    if not evaluated:
+        raise ValueError(f"No sequences evaluated for {model_type} (filter_seq={args.filter_seq!r})")
 
     # compute final average
     if 'pose' in args.metric_type:
@@ -271,7 +271,7 @@ def compute_metrics_main(args, model_type='baseline', exp_names_all=None):
 
     pd.DataFrame(results).to_csv(out_path_csv)
 
-    return print_str_eval, seqs_list, res_avg
+    return print_str_eval, evaluated, res_avg
 
 
 
