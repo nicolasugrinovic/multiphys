@@ -161,7 +161,7 @@ def compute_metrics_main(args, model_type='baseline', exp_names_all=None):
                         results[met_key].append(metric_res[met_key])
                     results['0_seq_name'].append(key)
                 elif args.metric_type == 'pose_mp':
-                    pass
+                    pose_data.append(key_data)
                 elif args.metric_type == 'phys':
                     metric_res = compute_phys_metrics(key_data, None, key, args, n, use_wbpos=args.use_wbpos,
                                                       use_smpl_gt=args.use_smpl_gt)
@@ -170,15 +170,11 @@ def compute_metrics_main(args, model_type='baseline', exp_names_all=None):
                     for met_key in metric_res:
                         results[met_key].append(metric_res[met_key])
                     results['0_seq_name'].append(key)
-                try:
-                    smpl_data.append(res_data[key][n]['smpl_pred'])
-                    p_dict = {'pred_jpos': res_data[key][n]['pred_jpos'], 'gt_jpos': res_data[key][n]['gt_jpos']}
-                    if 'gt_jpos_vis' in res_data[key][n]:
-                        p_dict['gt_jpos_vis'] = res_data[key][n]['gt_jpos_vis']
-                    pose_data.append(p_dict)
-                except:
-                    print(f"no smpl_pred for {key}! skipping...")
-                    continue
+                elif args.metric_type in ('verts', 'sdf'):
+                    if 'smpl_pred' in key_data:
+                        smpl_data.append(key_data['smpl_pred'])
+                    else:
+                        print(f"no smpl_pred for {key}! skipping...")
 
             if args.metric_type == 'verts':
                 mean_penet, mean_penet_gt = compute_penetration(smpl_data, verbose=args.verbose, debug=args.debug)
