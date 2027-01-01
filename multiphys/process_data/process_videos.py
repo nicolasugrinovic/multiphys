@@ -1,18 +1,13 @@
-import numpy as np
-from utils.video import video_to_images
 from pathlib import Path
-import cv2
+from tempfile import TemporaryDirectory
+
 from tqdm import tqdm
+
+from utils.video import video_to_images
 
 EXPI_SUBJECTS = ['acro1', 'acro2']
 CHI3D_SUBJECTS = ['s02', 's03', 's04']
 HI4D_SUBJECTS = ['.']
-
-def get_video_fps(video_path):
-    video = cv2.VideoCapture(video_path)
-    fps = video.get(cv2.CAP_PROP_FPS)
-    video.release()
-    return fps
 
 def main():
     subjects = None
@@ -32,12 +27,16 @@ def main():
             videos = sorted(Path(vids_path).glob('*.mp4'))
             for vid_file in tqdm(videos):
                 vname = vid_file.stem.replace(" ", "_")
-                output_folder = f'./data/videos/{data_name}/{subj_name}/images/{vname}'
-                if Path(output_folder).exists():
+                output_folder = Path(vids_path).parent / 'images' / vname
+                if output_folder.exists():
                     continue
-                vid_file_str = str(vid_file)
-                fps = int(get_video_fps(vid_file_str))
-                video_to_images(vid_file_str, img_folder=output_folder, return_info=False, fps=fps, ext='jpg')
+                # The renderer indexes these images by source frame, not timestamp.
+                # A failed extraction must not look complete on the next run.
+                output_folder.parent.mkdir(parents=True, exist_ok=True)
+                with TemporaryDirectory(dir=output_folder.parent) as tmp:
+                    frames = Path(tmp) / 'frames'
+                    video_to_images(str(vid_file), img_folder=frames, fps=None, ext='jpg')
+                    frames.rename(output_folder)
 
 
 if __name__ == "__main__":
