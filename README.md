@@ -136,6 +136,42 @@ generate a folder with the results, following the structure:
 ```
 
 
+### Extract each humanoid's simulated motion
+
+After the two-person demo, find the raw `results.pkl` path printed by `run.py`
+after `Results saved at`. Run this example in the directory containing that file.
+Only load trusted output from your own run, since unpickling can execute code.
+
+```bash
+python - <<'PYTHON'
+import pickle
+import numpy as np
+
+with open("results.pkl", "rb") as f:
+    results = pickle.load(f)
+(sequence, people), = results.items()  # one sequence per demo file
+
+xyz = np.stack([p["pred_jpos"] for p in people])
+qpos = np.stack([p["pred"] for p in people])
+if xyz.ndim != 3 or xyz.shape[2] != 72 or qpos.shape != (*xyz.shape[:2], 76):
+    raise ValueError("Expected the demo's 24-body positions and 76-component qpos")
+xyz = xyz.reshape(*xyz.shape[:2], 24, 3)
+
+with open("simulated_motion.npz", "xb") as f:  # keep any existing export
+    np.savez(f, sequence=sequence, xyz=xyz, qpos=qpos)
+print(sequence, xyz.shape, qpos.shape)
+PYTHON
+```
+
+- Each agent's `pred_jpos` has shape `(frames, 72)`. The similarly named
+  `jpos_pred` is averaged when saving metrics.
+- `xyz[person, frame]` gives 24 body positions in simulation world coordinates
+  (metres, MuJoCo body order).
+- `qpos[person, frame]` gives the simulated MuJoCo configuration, including
+  root translation and rotation. Person indices follow the saved agent order.
+- To compare with dataset annotations, follow the SMPL joint reordering,
+  coordinate transforms and person matching in [prepare_pred_results.py](metrics/prepare_pred_results.py).
+
 ## Evaluation
 You first need to genetare the physically corrected motion for each dataset as explained
 above. Results should be saved in the folder `\results\scene+tcn_voxel_4_5_chi3d_multi_hum\DATASET_NAME`, 
