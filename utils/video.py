@@ -85,30 +85,28 @@ def video_to_images(vid_file, img_folder=None, return_info=False, fps=30, ext='p
     '''
     From https://github.com/mkocabas/VIBE/blob/master/lib/utils/demo_utils.py
 
-    fps will sample the video to this rate.
+    Set fps to None to keep one image per source frame without resampling.
     '''
     if img_folder is None:
         img_folder = osp.join('/tmp', osp.basename(vid_file).replace('.', '_'))
 
     os.makedirs(img_folder, exist_ok=True)
 
-    command = ['ffmpeg',
-               '-i', vid_file,
-               '-r', str(fps),
-               '-f', 'image2',
-               '-v', 'error',
-               f'{img_folder}/%06d.{ext}']
-    print(f'Running \"{" ".join(command)}\"')
-    subprocess.call(command)
+    rate_args = ['-vsync', '0'] if fps is None else ['-r', str(fps)]
+    command = ['ffmpeg', '-nostdin', '-xerror', '-i', str(vid_file),
+               *rate_args, '-f', 'image2', '-v', 'error', f'{img_folder}/%06d.{ext}']
+    print(f'Running "{" ".join(command)}"')
+    subprocess.run(command, check=True)
 
-    print(f'Images saved to \"{img_folder}\"')
+    first = cv2.imread(osp.join(img_folder, f'000001.{ext}'))
+    if first is None:
+        raise RuntimeError(f'No readable frames extracted from {vid_file}')
 
-    img_shape = cv2.imread(osp.join(img_folder, f'000001.{ext}')).shape
-
+    print(f'Images saved to "{img_folder}"')
     if return_info:
-        return img_folder, len(os.listdir(img_folder)), img_shape
-    else:
-        return img_folder
+        frames = Path(img_folder).glob('[0-9]' * 6 + f'.{ext}')
+        return img_folder, sum(p.is_file() for p in frames), first.shape
+    return img_folder
 
 
 def make_absolute(rel_paths):
