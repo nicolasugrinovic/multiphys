@@ -153,6 +153,7 @@ def prepare(args, debug=False):
 
         results_dict = defaultdict(list)
         results_dict_verts = defaultdict(list)
+        missing_cameras = 0
 
         data_chi3d_p1, data_chi3d_p2, gt_path = get_gt_data(args, subj_name)
         proc_data, proc_path = get_proc_data(args, PROC_ROOT, subj_name)
@@ -181,8 +182,10 @@ def prepare(args, debug=False):
             try:
                 # proc_data is data processed for embpose, includes slahmr transform
                 cam_dict = get_cam_from_preds(proc_data, seq_name)
-            except:
+            except (KeyError, IndexError, TypeError):
                 print(f"ERROR: no cam data for {seq_name}! skipping...")
+                missing_cameras += 1
+                continue
 
             # this is from slahmr preds and Rt is the GT camera from each dataset
             world2cam = parse_cam2world(cam_dict)
@@ -354,7 +357,11 @@ def prepare(args, debug=False):
                 joints_to_skel(pred_jpos_p2[0, None], f"{op}/pred_jpos_2_{n:03d}.ply", format='smpl', radius=0.015)
                 joints_to_skel(gt_jpos_p2[0, None], f"{op}/gt_jpos_2_{n:03d}.ply", format='smpl', radius=0.015)
 
-            # save the results
+        if missing_cameras and not results_dict:
+            raise ValueError(
+                f"No sequences prepared for {subj_name} after skipping {missing_cameras} "
+                f"without camera data. Not writing {outpath}."
+            )
 
         write_pickle(results_dict, outpath)
         print(f"file saved to {outpath}")
