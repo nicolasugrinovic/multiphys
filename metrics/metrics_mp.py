@@ -1,5 +1,4 @@
 import numpy as np
-import copy
 import socket
 import torch
 from collections import defaultdict
@@ -22,6 +21,32 @@ def list_dicts_to_stacked_dict(res):
         results[k] = np.stack(v, axis=0)
     return results
 
+def _pose_pair(res, key, num_agents):
+    # Reshaping a single even-length track into two people silently pairs
+    # the first half of the sequence with the second half.
+    if num_agents != 2 or len(res) != 2:
+        raise ValueError(f"{key}: pose_mp requires two people, got {len(res)} (num_agents={num_agents})")
+
+    tracks = []
+    for i, person in enumerate(res):
+        track = {}
+        for field in ("pred_jpos", "gt_jpos"):
+            if field not in person:
+                raise ValueError(f"{key}: person {i} missing {field}")
+            joints = np.asarray(person[field])
+            if joints.shape[1:] not in ((72,), (24, 3)) or not len(joints):
+                raise ValueError(f"{key}: person {i} expected nonempty {field} with shape "
+                                 f"(T, 72) or (T, 24, 3), got {joints.shape}")
+            if tracks and len(joints) != len(tracks[0][field]):
+                raise ValueError(f"{key}: {field} lengths differ between people "
+                                 f"({len(tracks[0][field])} and {len(joints)})")
+            track[field] = joints.reshape(-1, 24, 3)
+        if "gt_jpos_vis" in person:
+            track["gt_jpos_vis"] = person["gt_jpos_vis"]
+        tracks.append(track)
+    return list_dicts_to_stacked_dict(tracks)
+
+
 def reorder_joints(gt_seq_joints, njts):
     # N = len(gt_seq_joints)
     N = 2
@@ -41,12 +66,11 @@ def compute_metrics_mp(res, converter=None, key=None, args=None, n=None, use_wbp
                        num_agents=2):
     """
     Computes metrics for multi-person data.
-    :param res: dictionary containing the results for a single frame
+    :param res: one dictionary per person with predicted and ground-truth joint tracks
     :param num_agents: number of agents in the scene
     """
-    res = copy.deepcopy(res)
     res_dict = {}
-    res = list_dicts_to_stacked_dict(res)
+    res = _pose_pair(res, key, num_agents)
     jpos_pred = res["pred_jpos"]
     jpos_gt = res["gt_jpos"]
     b_res = jpos_pred.shape[1]
